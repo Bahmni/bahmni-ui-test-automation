@@ -242,12 +242,15 @@ export class NewConsultationPage {
   }
 
   /**
-   * Add a condition by searching, selecting, clicking "Add as Condition", and filling duration
+   * Add a condition by searching, selecting, clicking "Add as Condition", and filling the
+   * "Duration since onset" years / months / days fields
    * @param diagnosisName - Name of the diagnosis to add as condition
-   * @param duration - Duration value (default: '1')
-   * @param unit - Duration unit (default: 'Years')
+   * @param duration - Duration since onset (default: 1 year, 2 months, 3 days)
    */
-  async addCondition(diagnosisName: string, duration: string = '1', unit: string = 'Years') {
+  async addCondition(
+    diagnosisName: string,
+    duration: { years: string; months: string; days: string } = { years: '1', months: '2', days: '3' }
+  ) {
     const searchInput = this.page.locator(this.selectors.diagnosesSearchInput);
     await searchInput.clear();
     await searchInput.fill(diagnosisName);
@@ -260,16 +263,14 @@ export class NewConsultationPage {
     await addAsConditionLink.waitFor({ state: 'visible' });
     await addAsConditionLink.click();
 
-    // Fill in duration value
-    const durationInput = this.page.getByPlaceholder(/Enter duration/i);
-    await durationInput.waitFor({ state: 'visible' });
-    await durationInput.fill(duration);
-
-    // Select duration unit
-    const unitCombobox = this.page.getByRole('combobox', { name: /unit/i });
-    await unitCombobox.waitFor({ state: 'visible' });
-    await unitCombobox.click();
-    await this.page.getByRole('option', { name: unit, exact: true }).click();
+    // Fill in "Duration since onset" within this condition's group
+    const durationGroup = this.page.getByRole('group', {
+      name: new RegExp(`${diagnosisName}.*Duration since onset`, 'i'),
+    });
+    await durationGroup.waitFor({ state: 'visible' });
+    await durationGroup.getByRole('textbox', { name: 'Years' }).fill(duration.years);
+    await durationGroup.getByRole('textbox', { name: 'Months' }).fill(duration.months);
+    await durationGroup.getByRole('textbox', { name: 'Days' }).fill(duration.days);
   }
 
   /**

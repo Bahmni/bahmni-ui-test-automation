@@ -297,6 +297,11 @@ export class ClinicalPage {
     return this.page.locator(tableSelector).locator('tbody tr td:first-child').allTextContents();
   }
 
+  async reloadPage() {
+    await this.page.reload();
+    await this.page.waitForLoadState('networkidle');
+  }
+
   async getDisplayedAllergens(): Promise<string[]> {
     return this.getDisplayedNamesFromTable(this.selectors.allergiesTable, 'Allergies');
   }
@@ -491,6 +496,19 @@ export class ClinicalPage {
     await stopOption.waitFor({ state: 'visible', timeout: 10000 });
     await stopOption.click();
     await this.page.locator('[data-testid="stop-medication-form-tile"]').waitFor({ state: 'visible', timeout: 10000 });
+  }
+
+  async isVaccinationDisplayed(vaccinationName: string): Promise<boolean> {
+    const displayName = vaccinationName.split(/\s+\(/)[0];
+    await this.navigateToSection('Vaccinations');
+    return this.page
+      .locator(this.selectors.vaccinationsTable)
+      .locator('tbody tr')
+      .filter({ has: this.page.locator(`td:first-child:has-text("${displayName}")`) })
+      .first()
+      .waitFor({ state: 'visible', timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
   }
 
   async getDisplayedVaccinationNames(): Promise<string[]> {

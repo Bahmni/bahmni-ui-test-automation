@@ -35,14 +35,14 @@ test.describe('Clinical Consultation Tests', { tag: ['@regression'] }, () => {
     await actions.clinical.verifyAllergyDisplayed(editedAllergyData);
   });
 
+  // Uses its own allergen: the clinical patient is shared per worker, so Penicillin may already exist from the add/edit test
   test('Verify duplicate allergy error when adding same allergen twice', async ({ clinicalSetup }) => {
     const { actions, page } = clinicalSetup;
-    const allergyData = generateAllergyData(ALLERGENS.PENICILLIN, SEVERITY_LEVELS.MILD, REACTIONS.RASH);
+    const allergyData = generateAllergyData(ALLERGENS.ASPIRIN, SEVERITY_LEVELS.MILD, REACTIONS.RASH);
 
     await expect(page).toHaveURL(/.*clinical\/.*/);
 
     await actions.clinical.addAllergyInConsultation(allergyData);
-    await actions.clinical.continueConsultation();
     await actions.clinical.verifyDuplicateAllergyErrorOnSave(allergyData);
     await actions.clinical.cancelConsultation();
   });
@@ -177,7 +177,7 @@ test.describe('Clinical Consultation Tests', { tag: ['@regression'] }, () => {
 
     await expect(page).toHaveURL(/.*clinical\/.*/);
 
-    await actions.clinical.addVaccinationInConsultation(vaccination);
+    await actions.clinical.ensureVaccinationActive(vaccination);
     await page.reload();
     await page.waitForLoadState('networkidle');
     await actions.clinical.continueConsultation();

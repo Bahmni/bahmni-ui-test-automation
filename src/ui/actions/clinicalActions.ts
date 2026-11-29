@@ -64,6 +64,17 @@ export class ClinicalActions {
     await this.bahmni.newConsultationPage.saveConsultation();
   }
 
+  /**
+   * The clinical patient is shared per worker and only one vaccine exists in the test data, so it may
+   * already be active from an earlier test. Add it only when missing, so a duplicate-vaccine test does
+   * not trip over its own setup (the server rejects a second active order and no success toast shows).
+   */
+  async ensureVaccinationActive(vaccinationData: MedicationData) {
+    await this.bahmni.clinicalPage.reloadDashboard();
+    if (await this.bahmni.clinicalPage.isVaccinationDisplayed(vaccinationData.name)) return;
+    await this.addVaccinationInConsultation(vaccinationData);
+  }
+
   async addInvestigationsInConsultation(investigations: string[]) {
     await this.startNewConsultation();
     for (const investigation of investigations) {
@@ -101,6 +112,9 @@ export class ClinicalActions {
   }
 
   async verifyDuplicateAllergyErrorOnSave(allergyData: AllergyData) {
+    // Reload so the app has the patient's saved allergies before the same allergen is added again
+    await this.bahmni.clinicalPage.reloadPage();
+    await this.bahmni.clinicalPage.clickContinueConsultation();
     await this.bahmni.newConsultationPage.addAllergy(allergyData.allergen);
     await this.bahmni.newConsultationPage.verifyDuplicateAllergyError();
   }
@@ -138,6 +152,8 @@ export class ClinicalActions {
   }
 
   async verifyAllergyDisplayed(allergyData: AllergyData) {
+    // Reload so the Allergies table reflects the saved consultation before it is checked
+    await this.bahmni.clinicalPage.reloadPage();
     const allergens = await this.bahmni.clinicalPage.getDisplayedAllergens();
     expect(allergens).toContainItemMatching(allergyData.allergen);
     const reactions = await this.bahmni.clinicalPage.getDisplayedAllergyReactions();
@@ -175,6 +191,8 @@ export class ClinicalActions {
 
   async verifyMedicationDisplayed(medication: MedicationData) {
     const displayName = medication.name.split(/\s+\(/)[0];
+    // Reload so the Medications table reflects the just-saved consultation instead of a stale list
+    await this.bahmni.clinicalPage.reloadDashboard();
     const medications = await this.bahmni.clinicalPage.getDisplayedMedicationNames();
     expect(medications).toContainItemMatching(displayName);
   }

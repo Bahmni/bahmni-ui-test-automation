@@ -1,8 +1,16 @@
 import { BaseApiController } from './BaseApiController';
 import { REST } from '../endpoints';
-import { UserRole } from '../types/api.types';
+import { ApiResponse, UserRole } from '../types/api.types';
 
 type ConceptMapping = { display: string };
+
+export type ConceptSummary = {
+  uuid: string;
+  display: string;
+  retired: boolean;
+  conceptClass: { display: string };
+  datatype: { display: string };
+};
 
 type ConceptResponse = { uuid: string; mappings?: ConceptMapping[] };
 
@@ -34,5 +42,17 @@ export class ConceptController extends BaseApiController {
     const code = preferred?.code ?? uuid;
     this.canonicalCodeCache.set(uuid, code);
     return code;
+  }
+
+  async searchByName(name: string, role: UserRole = 'admin'): Promise<ApiResponse<{ results: ConceptSummary[] }>> {
+    return this.get<{ results: ConceptSummary[] }>(
+      `${REST.concept}?q=${encodeURIComponent(name)}&v=custom:(uuid,display,retired,conceptClass:(display),datatype:(display))`,
+      role
+    );
+  }
+
+  /** Permanently removes a concept (used to clean up concepts created by tests). */
+  async purge(uuid: string, role: UserRole = 'admin'): Promise<ApiResponse<void>> {
+    return this.del(`${REST.concept}/${uuid}?purge=true`, role);
   }
 }

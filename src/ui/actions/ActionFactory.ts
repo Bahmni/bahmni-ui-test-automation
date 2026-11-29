@@ -6,6 +6,10 @@ import { ObservationActions } from './observationActions';
 import { DocumentActions } from './documentActions';
 import { LabEntryActions } from './labEntryActions';
 import { ReportActions } from './reportActions';
+import { AdminActions } from './adminActions';
+import { AdminCsvUploadActions } from './adminCsvUploadActions';
+import { AdminCsvExportActions } from './adminCsvExportActions';
+import { AdminAuditLogActions } from './adminAuditLogActions';
 import { PrintPrescriptionActions } from './printPrescriptionActions';
 
 export class ActionFactory {
@@ -16,6 +20,10 @@ export class ActionFactory {
   readonly document: DocumentActions;
   readonly labEntry: LabEntryActions;
   readonly report: ReportActions;
+  readonly admin: AdminActions;
+  readonly adminCsvUpload: AdminCsvUploadActions;
+  readonly adminCsvExport: AdminCsvExportActions;
+  readonly adminAuditLog: AdminAuditLogActions;
   readonly printPrescription: PrintPrescriptionActions;
 
   constructor(pageFactory: PageFactory) {
@@ -26,6 +34,10 @@ export class ActionFactory {
     this.document = new DocumentActions(pageFactory);
     this.labEntry = new LabEntryActions(pageFactory);
     this.report = new ReportActions(pageFactory);
+    this.admin = new AdminActions(pageFactory);
+    this.adminCsvUpload = new AdminCsvUploadActions(pageFactory);
+    this.adminCsvExport = new AdminCsvExportActions(pageFactory);
+    this.adminAuditLog = new AdminAuditLogActions(pageFactory);
     this.printPrescription = new PrintPrescriptionActions(pageFactory);
   }
 }

@@ -24,6 +24,10 @@ import { AppointmentManagementPage } from './appointmentManagementPage';
 import { LabEntryHomePage } from './labEntryHomePage';
 import { LabEntryPatientPage } from './labEntryPatientPage';
 import { ReportsPage } from './reportsPage';
+import { AdminPage } from './admin/adminPage';
+import { AdminCsvUploadPage } from './admin/adminCsvUploadPage';
+import { AdminCsvExportPage } from './admin/adminCsvExportPage';
+import { AdminAuditLogPage } from './admin/adminAuditLogPage';
 import { PrintPrescriptionPage } from './printPrescriptionPage';
 
 /**
@@ -56,6 +60,10 @@ export class PageFactory {
   readonly labEntryHomePage: LabEntryHomePage;
   readonly labEntryPatientPage: LabEntryPatientPage;
   readonly reportsPage: ReportsPage;
+  readonly adminPage: AdminPage;
+  readonly adminCsvUploadPage: AdminCsvUploadPage;
+  readonly adminCsvExportPage: AdminCsvExportPage;
+  readonly adminAuditLogPage: AdminAuditLogPage;
   readonly printPrescriptionPage: PrintPrescriptionPage;
 
   constructor(page: Page) {
@@ -84,6 +92,10 @@ export class PageFactory {
     this.labEntryHomePage = new LabEntryHomePage(page);
     this.labEntryPatientPage = new LabEntryPatientPage(page);
     this.reportsPage = new ReportsPage(page);
+    this.adminPage = new AdminPage(page);
+    this.adminCsvUploadPage = new AdminCsvUploadPage(page);
+    this.adminCsvExportPage = new AdminCsvExportPage(page);
+    this.adminAuditLogPage = new AdminAuditLogPage(page);
     this.printPrescriptionPage = new PrintPrescriptionPage(page);
   }
 }

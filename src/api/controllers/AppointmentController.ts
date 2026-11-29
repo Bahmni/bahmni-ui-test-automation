@@ -46,4 +46,8 @@ export class AppointmentController extends BaseApiController {
   async getAllServices(role: UserRole = 'admin'): Promise<ApiResponse<Array<{ uuid: string; name: string }>>> {
     return this.get<Array<{ uuid: string; name: string }>>(`${REST.appointmentService}/all/full`, role);
   }
+
+  async deleteService(uuid: string, voidReason = 'test cleanup', role: UserRole = 'admin'): Promise<ApiResponse<void>> {
+    return this.del(`${REST.appointmentService}?uuid=${uuid}&voidReason=${encodeURIComponent(voidReason)}`, role);
+  }
 }

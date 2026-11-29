@@ -6,6 +6,7 @@ import { ObservationActions } from './observationActions';
 import { DocumentActions } from './documentActions';
 import { LabEntryActions } from './labEntryActions';
 import { ReportActions } from './reportActions';
+import { AppointmentServiceActions } from './appointmentServiceActions';
 import { AdminActions } from './adminActions';
 import { AdminCsvUploadActions } from './adminCsvUploadActions';
 import { AdminCsvExportActions } from './adminCsvExportActions';
@@ -20,6 +21,7 @@ export class ActionFactory {
   readonly document: DocumentActions;
   readonly labEntry: LabEntryActions;
   readonly report: ReportActions;
+  readonly appointmentService: AppointmentServiceActions;
   readonly admin: AdminActions;
   readonly adminCsvUpload: AdminCsvUploadActions;
   readonly adminCsvExport: AdminCsvExportActions;
@@ -34,6 +36,7 @@ export class ActionFactory {
     this.document = new DocumentActions(pageFactory);
     this.labEntry = new LabEntryActions(pageFactory);
     this.report = new ReportActions(pageFactory);
+    this.appointmentService = new AppointmentServiceActions(pageFactory);
     this.admin = new AdminActions(pageFactory);
     this.adminCsvUpload = new AdminCsvUploadActions(pageFactory);
     this.adminCsvExport = new AdminCsvExportActions(pageFactory);

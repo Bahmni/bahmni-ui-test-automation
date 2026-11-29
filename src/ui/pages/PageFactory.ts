@@ -24,6 +24,7 @@ import { AppointmentManagementPage } from './appointmentManagementPage';
 import { LabEntryHomePage } from './labEntryHomePage';
 import { LabEntryPatientPage } from './labEntryPatientPage';
 import { ReportsPage } from './reportsPage';
+import { AppointmentServicesPage } from './appointmentServicesPage';
 import { AdminPage } from './admin/adminPage';
 import { AdminCsvUploadPage } from './admin/adminCsvUploadPage';
 import { AdminCsvExportPage } from './admin/adminCsvExportPage';
@@ -60,6 +61,7 @@ export class PageFactory {
   readonly labEntryHomePage: LabEntryHomePage;
   readonly labEntryPatientPage: LabEntryPatientPage;
   readonly reportsPage: ReportsPage;
+  readonly appointmentServicesPage: AppointmentServicesPage;
   readonly adminPage: AdminPage;
   readonly adminCsvUploadPage: AdminCsvUploadPage;
   readonly adminCsvExportPage: AdminCsvExportPage;
@@ -92,6 +94,7 @@ export class PageFactory {
     this.labEntryHomePage = new LabEntryHomePage(page);
     this.labEntryPatientPage = new LabEntryPatientPage(page);
     this.reportsPage = new ReportsPage(page);
+    this.appointmentServicesPage = new AppointmentServicesPage(page);
     this.adminPage = new AdminPage(page);
     this.adminCsvUploadPage = new AdminCsvUploadPage(page);
     this.adminCsvExportPage = new AdminCsvExportPage(page);

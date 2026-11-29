@@ -29,8 +29,8 @@
   "devDependencies": {
     "@faker-js/faker": "^10.2.0",
     "@percy/cli": "^1.31.8",
-    "@percy/playwright": "^1.0.10",
-    "@playwright/test": "^1.57.0",
+    "@percy/playwright": "^1.56.0",
+    "@playwright/test": "^1.56.0",
     "@reportportal/agent-js-playwright": "^5.4.2",
     "@types/node": "^25.0.10",
     "@typescript-eslint/eslint-plugin": "^8.54.0",

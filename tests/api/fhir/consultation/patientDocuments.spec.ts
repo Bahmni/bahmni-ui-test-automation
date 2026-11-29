@@ -117,7 +117,6 @@ test.describe.serial('POST + GET /fhir2/R4/DocumentReference — patient documen
 
 test.describe('POST /bahmnicore/visitDocument/uploadDocument — validation', { tag: ['@regression'] }, () => {
   let ctx: ConsultationContext;
-
   test.beforeAll(async ({ api }) => {
     ctx = await setupConsultationContext(api);
   });

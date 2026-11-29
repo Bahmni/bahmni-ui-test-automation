@@ -56,7 +56,7 @@ export const xRayArmReportData: XRayArmReportData = {
   swellingPresent: 'No',
   boneTenderness: 'No',
   injuryPresent: 'No',
-  armLengthDiscrepancyCm: 0.2,
+  armLengthDiscrepancyCm: 1,
 };
 
 export const ECHOCARDIOGRAM_NAME = 'Echocardiogram';

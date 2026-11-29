@@ -1,5 +1,5 @@
 import {
-  test,
+  sharedTest as test,
   expect,
   DOCUMENT_IDENTIFIER,
   DOCUMENT_TYPE,
@@ -24,8 +24,9 @@ async function openPatientDocumentsForNewPatient(bahmni: PageFactory, actions: A
   return visitLabels[0];
 }
 
-test.describe('Patient Document Tests', { tag: ['@regression'] }, () => {
-  test('View uploaded patient documents in clinical dashboard', async ({ documentSetup }) => {
+// One browser session for the whole describe: tests run in order and each starts from the home page
+test.describe.serial('Patient Document Tests', { tag: ['@regression'] }, () => {
+  test('View uploaded patient documents in clinical dashboard', async ({ sharedDocumentSetup: documentSetup }) => {
     const { bahmni, page } = documentSetup;
 
     await expect(page).toHaveURL(/.*clinical\/.*/);
@@ -34,7 +35,9 @@ test.describe('Patient Document Tests', { tag: ['@regression'] }, () => {
     await bahmni.patientDocumentsPage.verifyAllAttachmentsDisplayed(TOTAL_DOCUMENTS);
   });
 
-  test('Upload a document via the standalone patient-documents page and view it', async ({ documentSetup }) => {
+  test('Upload a document via the standalone patient-documents page and view it', async ({
+    sharedDocumentSetup: documentSetup,
+  }) => {
     const { bahmni, actions } = documentSetup;
     const uploadFilePath = 'test-data/common/prescription.png';
     const uploadedDocumentType = 'Prescription';
@@ -46,7 +49,9 @@ test.describe('Patient Document Tests', { tag: ['@regression'] }, () => {
     await actions.document.openDocumentAndVerifyViewer(visitLabel, uploadedDocumentType);
   });
 
-  test('Upload two documents together for a visit and see a success toast', async ({ documentSetup }) => {
+  test('Upload two documents together for a visit and see a success toast', async ({
+    sharedDocumentSetup: documentSetup,
+  }) => {
     const { bahmni, actions } = documentSetup;
 
     const visitLabel = await openPatientDocumentsForNewPatient(bahmni, actions);
@@ -63,7 +68,9 @@ test.describe('Patient Document Tests', { tag: ['@regression'] }, () => {
     await actions.document.verifyPendingDocumentCount(visitLabel, 0);
   });
 
-  test('Reject an invalid-format file and an oversized file while accepting a valid one', async ({ documentSetup }) => {
+  test('Reject an invalid-format file and an oversized file while accepting a valid one', async ({
+    sharedDocumentSetup: documentSetup,
+  }) => {
     const { bahmni, actions } = documentSetup;
 
     const visitLabel = await openPatientDocumentsForNewPatient(bahmni, actions);
@@ -95,7 +102,7 @@ test.describe('Patient Document Tests', { tag: ['@regression'] }, () => {
   });
 
   test('Discard a pending document and handle the unsaved-documents confirmation on Back to search', async ({
-    documentSetup,
+    sharedDocumentSetup: documentSetup,
   }) => {
     const { bahmni, actions, page } = documentSetup;
 
@@ -150,10 +157,7 @@ test.describe('Patient Document Tests — insufficient privilege', { tag: ['@reg
 
     await actions.document.saveDocuments();
 
-    await actions.document.verifyErrorToast(
-      'Save failed',
-      'Invalid input parameters. Please check your request and try again.'
-    );
+    await actions.document.verifyErrorToast('Save failed', 'Documents could not be uploaded');
     await actions.document.verifyPendingDocumentCount(visitLabel, 1);
   });
 });

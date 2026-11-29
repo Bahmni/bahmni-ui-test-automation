@@ -38,7 +38,8 @@ export class DocumentActions {
   }
 
   async verifySuccessToast(message: string) {
-    await this.bahmni.patientDocumentsPage.verifyToastVisible('Document saved', message);
+    // Saving several documents can take well over 15s on a loaded server
+    await this.bahmni.patientDocumentsPage.verifyToastVisible('Document saved', message, 45000);
   }
 
   async verifyErrorToast(title: string, message?: string) {

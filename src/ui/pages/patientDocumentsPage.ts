@@ -1,4 +1,4 @@
-import { Page, expect } from '@playwright/test';
+import { Locator, Page, expect } from '@playwright/test';
 
 export class PatientDocumentsPage {
   private readonly page: Page;
@@ -16,16 +16,11 @@ export class PatientDocumentsPage {
     visitAccordionItem: '.cds--accordion__item',
     visitAccordionHeading: '.cds--accordion__heading',
     visitAccordionTitle: '.cds--accordion__title',
-    documentRow: '[class*="docRow"]',
-    documentTypeCell: '[class*="typeCell"]',
-    documentTypeLabel: '.cds--list-box__label',
-    documentThumbnailButton: 'button[data-testid$="-test-id"]',
-    uploadFileInput: '[data-testid="document-file-input"]',
-    viewerModal: '#modalIdForActionAreaLayout',
-    viewerModalImage: '[data-testid$="-modal-image-test-id"]',
-    viewerModalCloseButton: 'button[aria-label="Close"]',
-    // Files staged for upload — one row per file, shown above the file input until Saved or discarded.
-    pendingDocumentRow: '[data-testid="pending-document-row"]',
+    // One entry per document in a visit: a Document type dropdown, an Upload button (opens the file
+    // chooser) and an optional note. "Add more" appends another entry.
+    documentEntry: '[data-testid^="document-entry-"]',
+    addMoreButton: '[data-testid="document-upload-add-more"]',
+    // Files staged for upload each get a "Remove - <file name>" button until Saved or removed.
     saveDocumentsButton: '[data-testid="save-documents"]',
     backToSearchButton: '[data-testid="back-to-search"]',
     unsavedDocumentsModal: '[data-testid="unsaved-documents-modal"]',
@@ -65,7 +60,7 @@ export class PatientDocumentsPage {
     await expect(dialog.getByRole('heading', { level: 2 })).toBeVisible();
 
     for (let i = 1; i <= totalDocuments; i++) {
-      await expect(dialog.getByText(`${i}/${totalDocuments}`)).toBeVisible();
+      await expect(dialog.getByText(`Attachment ${i} of ${totalDocuments}`)).toBeVisible();
     }
   }
 
@@ -78,10 +73,6 @@ export class PatientDocumentsPage {
 
   private getVisitAccordionItem(visitLabel: string) {
     return this.page.locator(this.selectors.visitAccordionItem).filter({ hasText: visitLabel });
-  }
-
-  private getDocumentRow(visitLabel: string, documentType: string) {
-    return this.getVisitAccordionItem(visitLabel).locator(this.selectors.documentRow).filter({ hasText: documentType });
   }
 
   async getPatientName(): Promise<string> {
@@ -119,52 +110,102 @@ export class PatientDocumentsPage {
     }
   }
 
+  // Saved documents are listed under "Uploaded files" as a "Preview <type> (<n> attachment/s)" button.
+  private getSavedDocumentPreviewButtons(visitLabel: string) {
+    return this.getVisitAccordionItem(visitLabel).getByRole('button', { name: /^Preview .+ \(\d+ attachment\/s\)$/ });
+  }
+
   async getDocumentTypesForVisit(visitLabel: string): Promise<string[]> {
-    return this.getVisitAccordionItem(visitLabel)
-      .locator(this.selectors.documentTypeCell)
-      .locator(this.selectors.documentTypeLabel)
-      .allTextContents();
+    const buttons = this.getSavedDocumentPreviewButtons(visitLabel);
+    await buttons.first().waitFor({ state: 'visible', timeout: 10000 });
+    const names = await buttons.evaluateAll((els) =>
+      els.map((e) => e.getAttribute('aria-label') ?? e.textContent ?? '')
+    );
+    return names.map((name) =>
+      name
+        .replace(/^Preview /, '')
+        .replace(/ \(\d+ attachment\/s\)$/, '')
+        .trim()
+    );
   }
 
   async openDocument(visitLabel: string, documentType: string) {
-    const row = this.getDocumentRow(visitLabel, documentType);
-    await row.waitFor({ state: 'visible', timeout: 10000 });
-    await row.locator(this.selectors.documentThumbnailButton).click();
+    const button = this.getVisitAccordionItem(visitLabel)
+      .getByRole('button', { name: new RegExp(`^Preview ${documentType} \\(\\d+ attachment/s\\)$`) })
+      .first();
+    await button.waitFor({ state: 'visible', timeout: 10000 });
+    await button.click();
   }
 
   async getViewerImageSrc(): Promise<string | null> {
-    const modal = this.page.locator(this.selectors.viewerModal);
-    await modal.waitFor({ state: 'visible', timeout: 10000 });
-    return modal.locator(this.selectors.viewerModalImage).getAttribute('src');
+    const dialog = this.page.getByRole('dialog');
+    await dialog.waitFor({ state: 'visible', timeout: 10000 });
+    return dialog.getByRole('region').getByRole('img').first().getAttribute('src');
   }
 
   async closeViewer() {
-    const modal = this.page.locator(this.selectors.viewerModal);
-    await modal.locator(this.selectors.viewerModalCloseButton).click();
-    await modal.waitFor({ state: 'hidden', timeout: 10000 });
+    const dialog = this.page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await dialog.waitFor({ state: 'hidden', timeout: 10000 });
   }
 
+  private getDocumentEntries(visitLabel: string) {
+    return this.getVisitAccordionItem(visitLabel).locator(this.selectors.documentEntry);
+  }
+
+  private getPendingFileRemoveButtons(visitLabel: string) {
+    return this.getVisitAccordionItem(visitLabel).getByRole('button', { name: /^Remove - / });
+  }
+
+  /** Appends another document entry to the visit via the "Add more" button. */
+  async addMoreDocument(visitLabel: string) {
+    const entries = this.getDocumentEntries(visitLabel);
+    const before = await entries.count();
+    await this.getVisitAccordionItem(visitLabel).locator(this.selectors.addMoreButton).click();
+    await expect(entries).toHaveCount(before + 1);
+  }
+
+  // Clicks the entry's Upload button and hands the files to the native file chooser. The button can
+  // be clicked before the freshly expanded visit has wired its handler, so retry until a chooser opens.
+  private async chooseFilesInEntry(entry: Locator, filePaths: string[]) {
+    const uploadButton = entry.getByRole('button', { name: 'Upload', exact: true }).first();
+    await expect(async () => {
+      const [chooser] = await Promise.all([
+        this.page.waitForEvent('filechooser', { timeout: 3000 }),
+        uploadButton.click(),
+      ]);
+      await chooser.setFiles(filePaths);
+    }).toPass({ timeout: 20000 });
+  }
+
+  /**
+   * Stages each file as its own document: the first goes in the entry that is already on the page,
+   * every further one in a new entry added with "Add more". Files the app rejects (unsupported type,
+   * too large) leave their entry empty, and the next file reuses it.
+   */
   async selectFilesForVisit(visitLabel: string, filePaths: string[]) {
-    const item = this.getVisitAccordionItem(visitLabel);
-    await item.locator(this.selectors.uploadFileInput).setInputFiles(filePaths);
-  }
-
-  private getPendingDocumentRows(visitLabel: string) {
-    return this.getVisitAccordionItem(visitLabel).locator(this.selectors.pendingDocumentRow);
+    const entries = this.getDocumentEntries(visitLabel);
+    for (const filePath of filePaths) {
+      let target = entries.last();
+      if ((await target.getByRole('button', { name: /^Remove - / }).count()) > 0) {
+        await this.addMoreDocument(visitLabel);
+        target = entries.last();
+      }
+      await this.chooseFilesInEntry(target, [filePath]);
+    }
   }
 
   async getPendingDocumentCount(visitLabel: string): Promise<number> {
-    return this.getPendingDocumentRows(visitLabel).count();
+    return this.getPendingFileRemoveButtons(visitLabel).count();
   }
 
   async discardPendingDocument(visitLabel: string, index: number) {
-    const row = this.getPendingDocumentRows(visitLabel).nth(index);
-    await row.getByRole('button', { name: 'Discard' }).click();
+    await this.getPendingFileRemoveButtons(visitLabel).nth(index).click();
   }
 
   async selectDocumentTypeForPendingFile(visitLabel: string, index: number, documentType: string) {
-    const row = this.getPendingDocumentRows(visitLabel).nth(index);
-    await row.getByRole('combobox').click();
+    const entry = this.getDocumentEntries(visitLabel).nth(index);
+    await entry.getByRole('combobox', { name: 'Document type' }).click();
     await this.page.getByRole('option', { name: documentType, exact: true }).click();
   }
 
@@ -208,5 +249,7 @@ export class PatientDocumentsPage {
       await this.selectDocumentTypeForPendingFile(visitLabel, 0, documentType);
     }
     await this.saveDocuments();
+    // Saving is async ("Saving..." spinner); wait until the staged files have been committed.
+    await expect(this.getPendingFileRemoveButtons(visitLabel)).toHaveCount(0, { timeout: 30000 });
   }
 }

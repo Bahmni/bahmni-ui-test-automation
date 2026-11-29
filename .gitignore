@@ -28,5 +28,5 @@ CLAUDE.md
 
 # OS and generated files
 .DS_Store
-reports/
+/reports/
 test-data/.DS_Store

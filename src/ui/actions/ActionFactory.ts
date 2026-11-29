@@ -5,6 +5,7 @@ import { ClinicalActions } from './clinicalActions';
 import { ObservationActions } from './observationActions';
 import { DocumentActions } from './documentActions';
 import { LabEntryActions } from './labEntryActions';
+import { PrintPrescriptionActions } from './printPrescriptionActions';
 
 export class ActionFactory {
   readonly auth: AuthActions;
@@ -13,6 +14,7 @@ export class ActionFactory {
   readonly observation: ObservationActions;
   readonly document: DocumentActions;
   readonly labEntry: LabEntryActions;
+  readonly printPrescription: PrintPrescriptionActions;
 
   constructor(pageFactory: PageFactory) {
     this.auth = new AuthActions(pageFactory);
@@ -21,5 +23,6 @@ export class ActionFactory {
     this.observation = new ObservationActions(pageFactory);
     this.document = new DocumentActions(pageFactory);
     this.labEntry = new LabEntryActions(pageFactory);
+    this.printPrescription = new PrintPrescriptionActions(pageFactory);
   }
 }

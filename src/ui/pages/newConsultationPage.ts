@@ -307,6 +307,20 @@ export class NewConsultationPage {
     await option.click();
   }
 
+  // Carbon renders the STAT/PRN checkboxes 1x1px behind their label, so Playwright's check() cannot click them.
+  // Click the visible label like a user would, and only when the box is not already ticked.
+  private async tickMedicationCheckbox(checkboxSelector: string) {
+    const checkbox = this.page.locator(checkboxSelector);
+    if (await checkbox.isChecked()) return;
+    const id = await checkbox.getAttribute('id');
+    if (!id) throw new Error(`Checkbox ${checkboxSelector} has no id, so its label cannot be found`);
+    await this.page.locator(`label[for="${id}"]`).click();
+    await this.page.waitForFunction(
+      (checkboxId) => (document.getElementById(checkboxId) as HTMLInputElement)?.checked,
+      id
+    );
+  }
+
   async addMedication(medication: MedicationData) {
     await this.searchAndSelectMedication(medication.name);
 
@@ -342,11 +356,14 @@ export class NewConsultationPage {
     }
 
     if (medication.isStat) {
-      await this.page.locator(this.selectors.medicationItemStatCheckbox).check();
+      await this.tickMedicationCheckbox(this.selectors.medicationItemStatCheckbox);
     }
 
     if (medication.isPrn) {
-      await this.page.locator(this.selectors.medicationItemPrnCheckbox).check();
+      await this.tickMedicationCheckbox(this.selectors.medicationItemPrnCheckbox);
+      // Ticking PRN clears the frequency, which blocks saving ("Please select a frequency"), so choose it again
+      await this.page.locator(this.selectors.medicationItemFrequencyDropdown).getByRole('combobox').click();
+      await this.page.getByRole('option', { name: medication.frequency, exact: true }).click();
     }
   }
 
@@ -387,11 +404,14 @@ export class NewConsultationPage {
     }
 
     if (medication.isStat) {
-      await this.page.locator(this.selectors.medicationItemStatCheckbox).check();
+      await this.tickMedicationCheckbox(this.selectors.medicationItemStatCheckbox);
     }
 
     if (medication.isPrn) {
-      await this.page.locator(this.selectors.medicationItemPrnCheckbox).check();
+      await this.tickMedicationCheckbox(this.selectors.medicationItemPrnCheckbox);
+      // Ticking PRN clears the frequency, which blocks saving ("Please select a frequency"), so choose it again
+      await this.page.locator(this.selectors.medicationItemFrequencyDropdown).getByRole('combobox').click();
+      await this.page.getByRole('option', { name: medication.frequency, exact: true }).click();
     }
   }
 

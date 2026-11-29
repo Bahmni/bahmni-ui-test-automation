@@ -23,6 +23,7 @@ import { AppointmentBookingPage } from './appointmentBookingPage';
 import { AppointmentManagementPage } from './appointmentManagementPage';
 import { LabEntryHomePage } from './labEntryHomePage';
 import { LabEntryPatientPage } from './labEntryPatientPage';
+import { PrintPrescriptionPage } from './printPrescriptionPage';
 
 /**
  * PageFactory class to initialize all page objects
@@ -53,6 +54,7 @@ export class PageFactory {
   readonly appointmentManagementPage: AppointmentManagementPage;
   readonly labEntryHomePage: LabEntryHomePage;
   readonly labEntryPatientPage: LabEntryPatientPage;
+  readonly printPrescriptionPage: PrintPrescriptionPage;
 
   constructor(page: Page) {
     this.loginPage = new LoginPage(page);
@@ -79,5 +81,6 @@ export class PageFactory {
     this.appointmentManagementPage = new AppointmentManagementPage(page);
     this.labEntryHomePage = new LabEntryHomePage(page);
     this.labEntryPatientPage = new LabEntryPatientPage(page);
+    this.printPrescriptionPage = new PrintPrescriptionPage(page);
   }
 }

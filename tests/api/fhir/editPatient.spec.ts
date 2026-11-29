@@ -2,9 +2,6 @@ import { test, expect } from '../../../src/api/fixtures/apiFixture';
 import { IDENTIFIER } from '../../../test-data/api/constants';
 import { buildCreatePatientPayload, buildUpdatePatientPayload } from '../../../test-data/api/patientPayload';
 
-const PHONE_EXT_URL = 'http://fhir.bahmni.org/ext/patient/phonenumber';
-const ALT_PHONE_EXT_URL = 'http://fhir.bahmni.org/ext/patient/alternatephonenumber';
-const EMAIL_EXT_URL = 'http://fhir.bahmni.org/ext/patient/email';
 const ADDRESS_EXT_URL = 'http://fhir.openmrs.org/ext/address';
 const ADDRESS1_EXT_URL = 'http://fhir.openmrs.org/ext/address#address1';
 const ADDRESS2_EXT_URL = 'http://fhir.openmrs.org/ext/address#address2';
@@ -68,9 +65,11 @@ test.describe.serial('Patient edit - E2E', { tag: ['@regression'] }, () => {
     expect(body.gender).toBe('female');
     expect(body.birthDate).toBe('1985-06-06');
 
-    const phone = body.extension?.find((e) => e.url === PHONE_EXT_URL)?.valueString;
-    const altPhone = body.extension?.find((e) => e.url === ALT_PHONE_EXT_URL)?.valueString;
-    const email = body.extension?.find((e) => e.url === EMAIL_EXT_URL)?.valueString;
+    // Contact details come back in telecom[]; the array order is not stable, so match on system and rank
+    const phones = body.telecom?.filter((t) => t.system === 'phone') ?? [];
+    const phone = phones.find((t) => t.rank === 1)?.value;
+    const altPhone = phones.find((t) => t.rank === 2)?.value;
+    const email = body.telecom?.find((t) => t.system === 'email')?.value;
     expect(phone).toBe('9999999999');
     expect(altPhone).toBe('8888888888');
     expect(email).toBe('updated@test.com');

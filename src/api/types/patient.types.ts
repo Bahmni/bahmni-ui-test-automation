@@ -54,8 +54,17 @@ export interface CreatePatientRequest {
   address?: FhirPatientAddress[];
 }
 
+export interface FhirPatientTelecom {
+  id?: string;
+  system: 'phone' | 'email' | string;
+  value: string;
+  use?: string;
+  rank?: number;
+}
+
 export interface FhirPatientResponse extends CreatePatientRequest {
   id: string;
+  telecom?: FhirPatientTelecom[];
   meta?: { versionId: string; lastUpdated: string };
   active?: boolean;
   deceasedBoolean?: boolean;

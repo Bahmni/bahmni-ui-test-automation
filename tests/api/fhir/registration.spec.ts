@@ -49,6 +49,12 @@ test.describe.serial('Patient Registration - E2E', { tag: ['@regression'] }, () 
     expect(body.name[0].family).toBe('Lam');
     expect(body.address?.[0].city).toBe('new city');
     expect(body.address?.[0].state).toBe('TAMIL NADU');
+
+    // Contact details come back in telecom[]; the array order is not stable, so match on system and rank
+    const phone = body.telecom?.find((t) => t.system === 'phone' && t.rank === 1)?.value;
+    const email = body.telecom?.find((t) => t.system === 'email')?.value;
+    expect(phone).toBe('9890989090');
+    expect(email).toBe('kane@test.com');
   });
 
   test('GET /visit confirms no active visit yet', async ({ api }) => {

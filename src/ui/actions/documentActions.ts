@@ -10,6 +10,28 @@ export class DocumentActions {
     await this.bahmni.patientDocumentsPage.searchAndSelectPatient(patientId);
   }
 
+  /** Goes to the patient's clinical dashboard from the Clinical module and shows its Patient Documents section. */
+  async openDocumentsOnClinicalDashboard(patientId: string) {
+    await this.bahmni.homePage.goto();
+    await this.bahmni.homePage.navigateToModule(this.bahmni.homePage.MODULES.CLINICAL);
+    await this.bahmni.activePatientsPage.selectPatientById(patientId);
+    await this.bahmni.patientDocumentsPage.navigateToDocumentsSection();
+    await this.bahmni.patientDocumentsPage.getDocumentRows().first().waitFor({ state: 'visible', timeout: 15000 });
+  }
+
+  /** Opens each document's attachments in turn and returns what the viewer showed for each, in row order. */
+  async viewEachDocumentOnClinicalDashboard(): Promise<Array<'image' | 'pdf'>> {
+    const documentsPage = this.bahmni.patientDocumentsPage;
+    const rowCount = await documentsPage.getDocumentRows().count();
+    const viewed: Array<'image' | 'pdf'> = [];
+    for (let row = 0; row < rowCount; row++) {
+      await documentsPage.openAttachmentInRow(row);
+      viewed.push(await documentsPage.getViewerContentType());
+      await documentsPage.closeViewer();
+    }
+    return viewed;
+  }
+
   async uploadDocumentForVisit(visitLabel: string, filePath: string, documentType?: string) {
     await this.bahmni.patientDocumentsPage.expandVisit(visitLabel);
     await this.bahmni.patientDocumentsPage.uploadDocument(visitLabel, filePath, documentType);

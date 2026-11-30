@@ -10,17 +10,23 @@ const MAX_UPLOAD_SIZE_MB = 5;
 // Registration → start OPD visit → Home → Patient Documents → select the patient.
 // The standalone patient-documents page depends on navigation state set by this
 // flow — a direct URL visit leaves its Documents section blank.
-async function openPatientDocumentsForNewPatient(bahmni: PageFactory, actions: ActionFactory): Promise<string> {
+async function openPatientDocumentsForNewPatient(
+  bahmni: PageFactory,
+  actions: ActionFactory
+): Promise<{ patientId: string; visitLabel: string }> {
   await bahmni.homePage.goto();
   const patientId = await actions.registration.registerPatientWithMandatoryDetails(generatePatientData());
   await bahmni.createPatientPage.saveAndStartOPDVisit();
   await actions.document.openPatientDocumentsForPatient(patientId);
   const visitLabels = await bahmni.patientDocumentsPage.getVisitLabels();
-  return visitLabels[0];
+  return { patientId, visitLabel: visitLabels[0] };
 }
 
 // One browser session for the whole describe: tests run in order and each starts from the home page
 sharedTest.describe.serial('Patient Documents App Tests', { tag: ['@regression'] }, () => {
+  // The patient who gets two documents in one test and is opened on the clinical dashboard in the next
+  let patientWithTwoDocuments: string;
+
   sharedTest(
     'Upload a document via the standalone patient-documents page and view it',
     async ({ sharedDocumentSetup: documentSetup }) => {
@@ -28,7 +34,7 @@ sharedTest.describe.serial('Patient Documents App Tests', { tag: ['@regression']
       const uploadFilePath = 'test-data/common/prescription.png';
       const uploadedDocumentType = 'Prescription';
 
-      const visitLabel = await openPatientDocumentsForNewPatient(bahmni, actions);
+      const { visitLabel } = await openPatientDocumentsForNewPatient(bahmni, actions);
 
       await actions.document.uploadDocumentForVisit(visitLabel, uploadFilePath, uploadedDocumentType);
       await actions.document.verifyDocumentDisplayedForVisit(visitLabel, uploadedDocumentType);
@@ -41,7 +47,8 @@ sharedTest.describe.serial('Patient Documents App Tests', { tag: ['@regression']
     async ({ sharedDocumentSetup: documentSetup }) => {
       const { bahmni, actions } = documentSetup;
 
-      const visitLabel = await openPatientDocumentsForNewPatient(bahmni, actions);
+      const { patientId, visitLabel } = await openPatientDocumentsForNewPatient(bahmni, actions);
+      patientWithTwoDocuments = patientId;
 
       await actions.document.selectFilesForVisit(visitLabel, [
         'test-data/common/prescription.png',
@@ -57,11 +64,33 @@ sharedTest.describe.serial('Patient Documents App Tests', { tag: ['@regression']
   );
 
   sharedTest(
+    'View the two uploaded documents from the Patient Documents section of the clinical dashboard',
+    async ({ sharedDocumentSetup: documentSetup }) => {
+      const { bahmni, actions } = documentSetup;
+
+      // Continues with the patient from the previous test, who now has two saved documents
+      await actions.document.openDocumentsOnClinicalDashboard(patientWithTwoDocuments);
+
+      // Each uploaded file is its own document, saved with the default type because none was chosen
+      const documentRows = bahmni.patientDocumentsPage.getDocumentRows();
+      await expect(documentRows).toHaveCount(2);
+      for (let row = 0; row < 2; row++) {
+        await expect(documentRows.nth(row)).toContainText('Patient File');
+        await expect(documentRows.nth(row)).toContainText('View attachment/s');
+      }
+
+      // Both files open from there: the PNG in an image viewer and the PDF in a frame, in whichever row order
+      const viewed = await actions.document.viewEachDocumentOnClinicalDashboard();
+      expect([...viewed].sort()).toEqual(['image', 'pdf']);
+    }
+  );
+
+  sharedTest(
     'Reject an invalid-format file and an oversized file while accepting a valid one',
     async ({ sharedDocumentSetup: documentSetup }) => {
       const { bahmni, actions } = documentSetup;
 
-      const visitLabel = await openPatientDocumentsForNewPatient(bahmni, actions);
+      const { visitLabel } = await openPatientDocumentsForNewPatient(bahmni, actions);
       const oversizedFilePath = createOversizedFile(MAX_UPLOAD_SIZE_MB + 1);
 
       try {
@@ -95,7 +124,7 @@ sharedTest.describe.serial('Patient Documents App Tests', { tag: ['@regression']
     async ({ sharedDocumentSetup: documentSetup }) => {
       const { bahmni, actions, page } = documentSetup;
 
-      const visitLabel = await openPatientDocumentsForNewPatient(bahmni, actions);
+      const { visitLabel } = await openPatientDocumentsForNewPatient(bahmni, actions);
 
       await actions.document.selectFilesForVisit(visitLabel, [
         'test-data/common/prescription.png',
@@ -140,7 +169,7 @@ baseTest.describe('Patient Document Tests — insufficient privilege', { tag: ['
       const actions = new ActionFactory(bahmni);
 
       await actions.auth.loginAsFrontDesk();
-      const visitLabel = await openPatientDocumentsForNewPatient(bahmni, actions);
+      const { visitLabel } = await openPatientDocumentsForNewPatient(bahmni, actions);
 
       await actions.document.selectFilesForVisit(visitLabel, ['test-data/common/prescription.png']);
       await actions.document.verifyPendingDocumentCount(visitLabel, 1);

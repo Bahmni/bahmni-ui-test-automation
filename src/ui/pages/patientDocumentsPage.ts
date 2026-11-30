@@ -54,6 +54,24 @@ export class PatientDocumentsPage {
     await row.getByText(this.selectors.viewAttachmentLink).click();
   }
 
+  // ---- Clinical dashboard: Patient Documents section ----
+  getDocumentRows() {
+    return this.page.locator(this.selectors.documentsTable).locator('tbody tr');
+  }
+
+  async openAttachmentInRow(rowIndex: number) {
+    await this.getDocumentRows().nth(rowIndex).getByText(this.selectors.viewAttachmentLink).click();
+  }
+
+  // The attachment viewer shows an image in an <img src> and a PDF in an <iframe>
+  async getViewerContentType(): Promise<'image' | 'pdf'> {
+    const dialog = this.page.getByRole('dialog');
+    await dialog.waitFor({ state: 'visible', timeout: 10000 });
+    const content = dialog.locator('img[src], iframe').first();
+    await content.waitFor({ state: 'attached', timeout: 15000 });
+    return (await content.evaluate((element) => element.tagName)) === 'IFRAME' ? 'pdf' : 'image';
+  }
+
   async verifyAllAttachmentsDisplayed(totalDocuments: number) {
     const dialog = this.page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 10000 });
@@ -140,7 +158,9 @@ export class PatientDocumentsPage {
   async getViewerImageSrc(): Promise<string | null> {
     const dialog = this.page.getByRole('dialog');
     await dialog.waitFor({ state: 'visible', timeout: 10000 });
-    return dialog.getByRole('region').getByRole('img').first().getAttribute('src');
+    // The viewer sometimes wraps the image in a `region` and sometimes puts it straight in the dialog, so do not
+    // depend on the wrapper. The image is the only <img> with a src: the Close icon is an svg.
+    return dialog.locator('img[src]').first().getAttribute('src');
   }
 
   async closeViewer() {

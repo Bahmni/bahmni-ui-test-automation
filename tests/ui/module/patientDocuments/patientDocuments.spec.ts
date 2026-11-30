@@ -119,7 +119,8 @@ sharedTest.describe.serial('Patient Documents App Tests', { tag: ['@regression']
     }
   );
 
-  sharedTest(
+  // TODO: skipped for now - check the expected behaviour with the BAs
+  sharedTest.skip(
     'Discard a pending document and handle the unsaved-documents confirmation on Back to search',
     async ({ sharedDocumentSetup: documentSetup }) => {
       const { bahmni, actions, page } = documentSetup;

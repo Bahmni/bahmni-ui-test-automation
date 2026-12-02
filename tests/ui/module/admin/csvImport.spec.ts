@@ -14,6 +14,8 @@ const FAILURE_SESSION_TIMEOUT_MS = 15 * 60_000;
 const STATUS_COMPLETED_WITH_ERRORS = 'Completed with errors';
 const STATUS_ERROR = 'Error';
 const FAILED_RECORDS_MESSAGE = 'Some records failed. Download the Error File for details.';
+const CONCEPT_FILE_NAME_PATTERN = /concept-\S+?\.csv/;
+const UPLOADED_FILE_NAME_PATTERN = /[A-Za-z0-9]+-\d{4}-\S+?\.csv/;
 
 test.describe('Admin CSV import tests', { tag: ['@regression'] }, () => {
   const createdConceptNames: string[] = [];
@@ -79,24 +81,24 @@ test.describe('Admin CSV import tests', { tag: ['@regression'] }, () => {
       `uuid,name,description,class,shortname,datatype\n,"${conceptName}","Created by UI automation","Misc",,"N/A"\n`
     );
 
-    const rowCountBefore = await csvUpload.getUploadedFileRows().count();
+    const existingFileNames = await csvUpload.getUploadedFileNames(CONCEPT_FILE_NAME_PATTERN);
+    let uploadedFileName = '';
 
     await test.step('Upload the concept CSV', async () => {
       await actions.adminCsvUpload.uploadCsv(csvUpload.FILE_TYPES.CONCEPT, csvPath);
-      // The upload adds a new row at the top, which is processed asynchronously
-      await expect(csvUpload.getUploadedFileRows()).toHaveCount(rowCountBefore + 1);
-      await expect(csvUpload.getUploadedFileRows().first()).toContainText(/^concept-.*\.csv/);
+      // The upload adds a new row, which is processed asynchronously
+      uploadedFileName = await csvUpload.waitForNewUploadedFile(CONCEPT_FILE_NAME_PATTERN, existingFileNames);
     });
 
     await test.step('Reload every 10 seconds until the import completes successfully', async () => {
       // The list does not refresh by itself, so reload until the import is no longer in progress
-      const newRowStatus = csvUpload.getUploadedFileRows().first().locator('[data-testid$="-status"]');
+      const newRowStatus = csvUpload.getRowStatus(uploadedFileName);
       await expect(async () => {
         await csvUpload.reloadUploadedFiles();
         await expect(newRowStatus).not.toHaveText(STATUS_IN_PROGRESS, { timeout: 2_000 });
       }).toPass({ intervals: [REFRESH_INTERVAL_MS], timeout: IMPORT_TIMEOUT_MS });
       await expect(newRowStatus).toHaveText(STATUS_COMPLETED);
-      await expect(csvUpload.getUploadedFileRows().first().locator('[data-testid$="-errorMessage"]')).toBeEmpty();
+      await expect(csvUpload.getRowErrorMessage(uploadedFileName)).toBeEmpty();
     });
 
     await test.step('The imported concept exists with the class and datatype from the CSV', async () => {
@@ -126,15 +128,12 @@ test.describe('Admin CSV import tests', { tag: ['@regression'] }, () => {
       `uuid,name,description,class,shortname,datatype\n,"${conceptName}","Created by UI automation","${invalidClass}",,"N/A"\n`
     );
 
-    const rowCountBefore = await csvUpload.getUploadedFileRows().count();
+    const existingFileNames = await csvUpload.getUploadedFileNames(CONCEPT_FILE_NAME_PATTERN);
     await actions.adminCsvUpload.uploadCsv(csvUpload.FILE_TYPES.CONCEPT, csvPath);
-    await expect(csvUpload.getUploadedFileRows()).toHaveCount(rowCountBefore + 1);
-    const newRow = csvUpload.getUploadedFileRows().first();
-    const uploadedFileName = (await newRow.innerText()).match(/concept-\S+?\.csv/)?.[0];
-    if (!uploadedFileName) throw new Error('Uploaded file name was not shown in the uploaded files list');
+    const uploadedFileName = await csvUpload.waitForNewUploadedFile(CONCEPT_FILE_NAME_PATTERN, existingFileNames);
 
     await test.step('Reload every 10 seconds until the import finishes with errors', async () => {
-      const newRowStatus = csvUpload.getUploadedFileRow(uploadedFileName).locator('[data-testid$="-status"]');
+      const newRowStatus = csvUpload.getRowStatus(uploadedFileName);
       await expect(async () => {
         await csvUpload.reloadUploadedFiles();
         await expect(newRowStatus).not.toHaveText(STATUS_IN_PROGRESS, { timeout: 2_000 });
@@ -262,15 +261,11 @@ test.describe('Admin CSV import tests', { tag: ['@regression'] }, () => {
         const csvPath = path.join(tempDir, 'import.csv');
         fs.writeFileSync(csvPath, failureCase.csv(id));
 
-        const rowCountBefore = await csvUpload.getUploadedFileRows().count();
+        const existingFileNames = await csvUpload.getUploadedFileNames(UPLOADED_FILE_NAME_PATTERN);
         await actions.adminCsvUpload.uploadCsv(failureCase.type, csvPath);
-        await expect(csvUpload.getUploadedFileRows()).toHaveCount(rowCountBefore + 1);
-        const uploadedFileName = (await csvUpload.getUploadedFileRows().first().innerText()).match(
-          /[A-Za-z0-9]+-\d{4}-\S+?\.csv/
-        )?.[0];
-        if (!uploadedFileName) throw new Error(`Uploaded file name was not shown for ${failureCase.type}`);
+        const uploadedFileName = await csvUpload.waitForNewUploadedFile(UPLOADED_FILE_NAME_PATTERN, existingFileNames);
 
-        const status = csvUpload.getUploadedFileRow(uploadedFileName).locator('[data-testid$="-status"]');
+        const status = csvUpload.getRowStatus(uploadedFileName);
         await expect(async () => {
           await csvUpload.reloadUploadedFiles();
           await expect(status).not.toHaveText(STATUS_IN_PROGRESS, { timeout: 2_000 });

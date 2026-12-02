@@ -1,4 +1,4 @@
-import { Page, Locator, Download } from '@playwright/test';
+import { Page, Locator, Download, expect } from '@playwright/test';
 import { config } from '../../../config/env.config';
 
 /**
@@ -54,6 +54,29 @@ export class AdminCsvUploadPage {
   // Fallback: rows carry numeric test ids, so find a row by the file name in its first cell
   getUploadedFileRow(fileName: string): Locator {
     return this.getUploadedFileRows().filter({ hasText: fileName });
+  }
+
+  // The table lists every upload on the instance, so other tests running in parallel keep adding
+  // rows to it. Names matching `pattern` currently shown, used as a baseline to spot a new one.
+  async getUploadedFileNames(pattern: RegExp): Promise<Set<string>> {
+    const rowTexts = await this.getUploadedFileRows().allInnerTexts();
+    const names = rowTexts.map((text) => text.match(pattern)?.[0]).filter((name): name is string => !!name);
+    return new Set(names);
+  }
+
+  /**
+   * Waits for a file matching `pattern` that was not in `existingNames` to appear, and returns its
+   * name. Identifying the row this way, instead of by position or by the table's total row count,
+   * keeps the check correct while other parallel tests are adding their own rows to the same table.
+   */
+  async waitForNewUploadedFile(pattern: RegExp, existingNames: Set<string>): Promise<string> {
+    let newName: string | undefined;
+    await expect(async () => {
+      const currentNames = await this.getUploadedFileNames(pattern);
+      newName = [...currentNames].find((name) => !existingNames.has(name));
+      expect(newName, `a new file matching ${pattern} to appear in the Uploaded Files table`).toBeDefined();
+    }).toPass({ timeout: 20_000 });
+    return newName as string;
   }
 
   getRowStatus(fileName: string): Locator {

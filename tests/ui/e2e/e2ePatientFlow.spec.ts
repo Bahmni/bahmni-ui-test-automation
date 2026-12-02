@@ -25,6 +25,9 @@ test.describe('E2E patient flow', { tag: ['@regression'] }, () => {
   });
 
   test('E2E patient flow', async ({ browser }) => {
+    // Registration + 3 full login/logout cycles + 3 clinical dashboard loads + several consultation
+    // submissions routinely runs close to the default 120s budget, and tips over it under load.
+    test.setTimeout(180000);
     const context = await browser.newContext();
     const page = await context.newPage();
     const bahmni = new PageFactory(page);

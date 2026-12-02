@@ -47,8 +47,15 @@ export async function setupConsultationContext(
 }
 
 export async function teardownConsultationContext(api: ApiFactory, ctx: ConsultationContext): Promise<void> {
-  if (ctx.visitUuid) await api.visit.end(ctx.visitUuid);
-  if (ctx.patientUuid) await api.patient.delete(ctx.patientUuid);
+  // Best-effort cleanup: the test itself has already passed or failed by this point, so a
+  // transient hiccup on the shared instance (e.g. a momentary privilege/session glitch) shouldn't
+  // fail an otherwise-good run over leftover test data.
+  try {
+    if (ctx.visitUuid) await api.visit.end(ctx.visitUuid);
+    if (ctx.patientUuid) await api.patient.delete(ctx.patientUuid);
+  } catch (error) {
+    console.warn(`teardownConsultationContext: cleanup failed for patient ${ctx.patientUuid} - ${error}`);
+  }
 }
 
 /**

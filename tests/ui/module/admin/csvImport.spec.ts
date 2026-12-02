@@ -18,6 +18,13 @@ const CONCEPT_FILE_NAME_PATTERN = /concept-\S+?\.csv/;
 const UPLOADED_FILE_NAME_PATTERN = /[A-Za-z0-9]+-\d{4}-\S+?\.csv/;
 
 test.describe('Admin CSV import tests', { tag: ['@regression'] }, () => {
+  // All three tests upload "Concept" type CSVs to the same instance-wide Uploaded Files table, and
+  // the server-generated filename carries nothing that ties it back to a specific test. Under
+  // fullyParallel, two of these tests uploading at the same moment can't be told apart by filename,
+  // so each one could pick up the other's row. Serializing them (this file is the only one that
+  // touches this page) removes that ambiguity.
+  test.describe.configure({ mode: 'serial' });
+
   const createdConceptNames: string[] = [];
   const tempDirs: string[] = [];
 

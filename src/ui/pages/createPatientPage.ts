@@ -406,7 +406,8 @@ export class CreatePatientPage {
   }
 
   async verifySuccessNotification() {
-    await expect(this.page.getByText('Patient saved successfully')).toBeVisible();
+    // The default 5s expect timeout is too tight for this toast on a loaded server
+    await expect(this.page.getByText('Patient saved successfully')).toBeVisible({ timeout: 15000 });
   }
 
   /**

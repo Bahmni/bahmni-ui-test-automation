@@ -573,6 +573,13 @@ export class ClinicalPage {
     return this.getRadiologyReportPanel().locator(`[data-testid^="observation-label-${observationName}"]`);
   }
 
+  // The clinical page/patient is reused across tests in a worker, so a report left open would
+  // intercept clicks in whichever test runs next on this page.
+  async closeRadiologyReportPanel() {
+    await this.page.keyboard.press('Escape');
+    await this.getRadiologyReportPanel().waitFor({ state: 'hidden', timeout: 5000 });
+  }
+
   async openObservationFormModal(formName: string): Promise<void> {
     await this.navigateToSection('Forms');
     const formsSection = this.page.locator('article:has(p:has-text("Forms"))');

@@ -366,6 +366,8 @@ export class ClinicalActions {
     await expect(this.bahmni.clinicalPage.getRadiologyObservationValue('Abnormal heart sounds')).toHaveClass(
       /_abnormalValue_/
     );
+
+    await this.bahmni.clinicalPage.closeRadiologyReportPanel();
   }
 
   async verifyNewConsultationButtonNotVisible() {

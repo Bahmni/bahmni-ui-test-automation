@@ -416,7 +416,9 @@ export class CreatePatientPage {
   async getPatientId(): Promise<string> {
     // Wait for the page to settle after save
     await this.page.waitForLoadState('networkidle');
-    await this.page.waitForURL(/.*registration\/patient\/[a-f0-9-]+/);
+    // The save-then-redirect is a heavier round trip than a typical navigation (it creates the
+    // patient, then the visit), so it gets more room than the config's default 30s nav timeout.
+    await this.page.waitForURL(/.*registration\/patient\/[a-f0-9-]+/, { timeout: 60_000 });
     // Scroll to top where patient ID is displayed
     await this.page.evaluate(() => window.scrollTo(0, 0));
     // Extract patient ID from the page header (format: "Patient ID : ABC200049")

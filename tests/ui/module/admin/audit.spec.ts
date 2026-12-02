@@ -109,6 +109,8 @@ test.describe('Admin audit log tests', { tag: ['@regression'] }, () => {
     await expect(auditLog.getPatientIdInput()).toHaveValue('');
     await expect(auditLog.getUsernameInput()).toHaveValue('');
     await expect(auditLog.getAuditLogTable()).not.toContainText(NO_RESULTS_MESSAGE);
-    await expect(auditLog.getAuditLogRows()).toHaveCount(unfilteredCount);
+    // The log is instance-wide and append-only, so other tests keep adding events while this one
+    // runs - the count after Reset can only grow from the baseline, never shrink below it.
+    await expect.poll(async () => auditLog.getAuditLogRows().count()).toBeGreaterThanOrEqual(unfilteredCount);
   });
 });

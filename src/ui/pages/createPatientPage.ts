@@ -419,7 +419,14 @@ export class CreatePatientPage {
     await this.page.waitForLoadState('networkidle');
     // The save-then-redirect is a heavier round trip than a typical navigation (it creates the
     // patient, then the visit), so it gets more room than the config's default 30s nav timeout.
-    await this.page.waitForURL(/.*registration\/patient\/[a-f0-9-]+/, { timeout: 60_000 });
+    // Matches the actual destination, e.g. /bahmni-v2/registration/patient/<uuid>, by the uuid's
+    // shape rather than a loose "any hex/dash characters" pattern.
+    await this.page.waitForURL(
+      /\/bahmni-v2\/registration\/patient\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/,
+      {
+        timeout: 60_000,
+      }
+    );
     // Scroll to top where patient ID is displayed
     await this.page.evaluate(() => window.scrollTo(0, 0));
     // Extract patient ID from the page header (format: "Patient ID : ABC200049")

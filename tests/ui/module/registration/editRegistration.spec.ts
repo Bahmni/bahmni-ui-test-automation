@@ -36,7 +36,7 @@ test.describe('Edit patient registration tests', { tag: ['@regression'] }, () =>
 
     await actions.registration.editPatient(editedData);
     await bahmni.createPatientPage.savePatient();
-    await bahmni.createPatientPage.verifySuccessNotification();
+    await bahmni.createPatientPage.verifySuccessNotification('Patient updated successfully');
 
     await actions.registration.searchAndOpenPatientByName(editedData.firstName, editedData.lastName);
 

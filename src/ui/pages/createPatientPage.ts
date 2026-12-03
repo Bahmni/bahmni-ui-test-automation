@@ -405,9 +405,9 @@ export class CreatePatientPage {
     await this.page.waitForLoadState('networkidle');
   }
 
-  async verifySuccessNotification() {
+  async verifySuccessNotification(message = 'Patient saved successfully') {
     // The default 5s expect timeout is too tight for this toast on a loaded server
-    await expect(this.page.getByText('Patient saved successfully')).toBeVisible({ timeout: 15000 });
+    await expect(this.page.getByText(message)).toBeVisible({ timeout: 15000 });
   }
 
   /**

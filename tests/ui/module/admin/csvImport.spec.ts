@@ -6,23 +6,18 @@ import { PageFactory } from '../../../../src/ui/pages/PageFactory';
 import { ActionFactory } from '../../../../src/ui/actions/ActionFactory';
 
 const UPLOADED_FILES_COLUMNS = ['Name', 'Date', 'Status', 'Error Message', 'Download'];
-const STATUS_IN_PROGRESS = 'In progress';
 const STATUS_COMPLETED = 'Completed';
-const REFRESH_INTERVAL_MS = 10_000;
 const IMPORT_TIMEOUT_MS = 90_000;
 const FAILURE_SESSION_TIMEOUT_MS = 15 * 60_000;
 const STATUS_COMPLETED_WITH_ERRORS = 'Completed with errors';
 const STATUS_ERROR = 'Error';
 const FAILED_RECORDS_MESSAGE = 'Some records failed. Download the Error File for details.';
-const CONCEPT_FILE_NAME_PATTERN = /concept-\S+?\.csv/;
-const UPLOADED_FILE_NAME_PATTERN = /[A-Za-z0-9]+-\d{4}-\S+?\.csv/;
 
 test.describe('Admin CSV import tests', { tag: ['@regression'] }, () => {
-  // All three tests upload "Concept" type CSVs to the same instance-wide Uploaded Files table, and
-  // the server-generated filename carries nothing that ties it back to a specific test. Under
-  // fullyParallel, two of these tests uploading at the same moment can't be told apart by filename,
-  // so each one could pick up the other's row. Serializing them (this file is the only one that
-  // touches this page) removes that ambiguity.
+  // All three tests upload "Concept" type CSVs to the same instance-wide Uploaded Files table.
+  // Serializing them (this file is the only one that touches this page) keeps them from uploading
+  // at the same moment, which matters less now that uploads are tracked by server-assigned id
+  // rather than by filename, but still avoids needless contention on one shared admin resource.
   test.describe.configure({ mode: 'serial' });
 
   const createdConceptNames: string[] = [];
@@ -88,23 +83,25 @@ test.describe('Admin CSV import tests', { tag: ['@regression'] }, () => {
       `uuid,name,description,class,shortname,datatype\n,"${conceptName}","Created by UI automation","Misc",,"N/A"\n`
     );
 
-    const existingFileNames = await csvUpload.getUploadedFileNames(CONCEPT_FILE_NAME_PATTERN);
+    const baselineMaxId = await csvUpload.getMaxUploadId();
+    let uploadId = -1;
     let uploadedFileName = '';
 
     await test.step('Upload the concept CSV', async () => {
       await actions.adminCsvUpload.uploadCsv(csvUpload.FILE_TYPES.CONCEPT, csvPath);
-      // The upload adds a new row, which is processed asynchronously
-      uploadedFileName = await csvUpload.waitForNewUploadedFile(CONCEPT_FILE_NAME_PATTERN, existingFileNames);
+      const upload = await csvUpload.waitForNewUpload(baselineMaxId);
+      uploadId = upload.id;
+      uploadedFileName = upload.fileName;
     });
 
-    await test.step('Reload every 10 seconds until the import completes successfully', async () => {
-      // The list does not refresh by itself, so reload until the import is no longer in progress
-      const newRowStatus = csvUpload.getRowStatus(uploadedFileName);
-      await expect(async () => {
-        await csvUpload.reloadUploadedFiles();
-        await expect(newRowStatus).not.toHaveText(STATUS_IN_PROGRESS, { timeout: 2_000 });
-      }).toPass({ intervals: [REFRESH_INTERVAL_MS], timeout: IMPORT_TIMEOUT_MS });
-      await expect(newRowStatus).toHaveText(STATUS_COMPLETED);
+    await test.step('Wait for the import to complete successfully', async () => {
+      const finished = await csvUpload.waitForUploadToFinish(uploadId, IMPORT_TIMEOUT_MS);
+      expect(finished.status).toBe('COMPLETED');
+      expect(finished.errorMessage).toBeFalsy();
+
+      // Confirm the table reflects the same outcome
+      await csvUpload.reloadUploadedFiles();
+      await expect(csvUpload.getRowStatus(uploadedFileName)).toHaveText(STATUS_COMPLETED);
       await expect(csvUpload.getRowErrorMessage(uploadedFileName)).toBeEmpty();
     });
 
@@ -135,17 +132,18 @@ test.describe('Admin CSV import tests', { tag: ['@regression'] }, () => {
       `uuid,name,description,class,shortname,datatype\n,"${conceptName}","Created by UI automation","${invalidClass}",,"N/A"\n`
     );
 
-    const existingFileNames = await csvUpload.getUploadedFileNames(CONCEPT_FILE_NAME_PATTERN);
+    const baselineMaxId = await csvUpload.getMaxUploadId();
     await actions.adminCsvUpload.uploadCsv(csvUpload.FILE_TYPES.CONCEPT, csvPath);
-    const uploadedFileName = await csvUpload.waitForNewUploadedFile(CONCEPT_FILE_NAME_PATTERN, existingFileNames);
+    const upload = await csvUpload.waitForNewUpload(baselineMaxId);
+    const uploadedFileName = upload.fileName;
 
-    await test.step('Reload every 10 seconds until the import finishes with errors', async () => {
-      const newRowStatus = csvUpload.getRowStatus(uploadedFileName);
-      await expect(async () => {
-        await csvUpload.reloadUploadedFiles();
-        await expect(newRowStatus).not.toHaveText(STATUS_IN_PROGRESS, { timeout: 2_000 });
-      }).toPass({ intervals: [REFRESH_INTERVAL_MS], timeout: IMPORT_TIMEOUT_MS });
-      await expect(newRowStatus).toHaveText(STATUS_COMPLETED_WITH_ERRORS);
+    await test.step('Wait for the import to finish with errors', async () => {
+      const finished = await csvUpload.waitForUploadToFinish(upload.id, IMPORT_TIMEOUT_MS);
+      expect(finished.status).toBe('COMPLETED_WITH_ERRORS');
+
+      // Confirm the table reflects the same outcome
+      await csvUpload.reloadUploadedFiles();
+      await expect(csvUpload.getRowStatus(uploadedFileName)).toHaveText(STATUS_COMPLETED_WITH_ERRORS);
       await expect(csvUpload.getRowErrorMessage(uploadedFileName)).toHaveText(FAILED_RECORDS_MESSAGE);
       await expect(csvUpload.getRowErrorFileLink(uploadedFileName)).toBeVisible();
     });
@@ -268,17 +266,17 @@ test.describe('Admin CSV import tests', { tag: ['@regression'] }, () => {
         const csvPath = path.join(tempDir, 'import.csv');
         fs.writeFileSync(csvPath, failureCase.csv(id));
 
-        const existingFileNames = await csvUpload.getUploadedFileNames(UPLOADED_FILE_NAME_PATTERN);
+        const baselineMaxId = await csvUpload.getMaxUploadId();
         await actions.adminCsvUpload.uploadCsv(failureCase.type, csvPath);
-        const uploadedFileName = await csvUpload.waitForNewUploadedFile(UPLOADED_FILE_NAME_PATTERN, existingFileNames);
+        const upload = await csvUpload.waitForNewUpload(baselineMaxId);
+        const uploadedFileName = upload.fileName;
 
+        const finished = await csvUpload.waitForUploadToFinish(upload.id, IMPORT_TIMEOUT_MS);
+        await csvUpload.reloadUploadedFiles();
         const status = csvUpload.getRowStatus(uploadedFileName);
-        await expect(async () => {
-          await csvUpload.reloadUploadedFiles();
-          await expect(status).not.toHaveText(STATUS_IN_PROGRESS, { timeout: 2_000 });
-        }).toPass({ intervals: [REFRESH_INTERVAL_MS], timeout: IMPORT_TIMEOUT_MS });
 
         if (failureCase.outcome === 'fileRejected') {
+          expect(finished.status).toBe('ERROR');
           await expect(status).toHaveText(STATUS_ERROR);
           await expect(csvUpload.getRowErrorMessage(uploadedFileName)).toHaveText(
             failureCase.expectedFileMessage ?? ''
@@ -287,6 +285,9 @@ test.describe('Admin CSV import tests', { tag: ['@regression'] }, () => {
           return;
         }
 
+        expect(finished.status, `"${failureCase.type}" import to complete with row errors`).toBe(
+          'COMPLETED_WITH_ERRORS'
+        );
         await expect(status).toHaveText(STATUS_COMPLETED_WITH_ERRORS);
         await expect(csvUpload.getRowErrorMessage(uploadedFileName)).toHaveText(FAILED_RECORDS_MESSAGE);
         const [headerLine, ...dataLines] = await actions.adminCsvUpload.readErrorFileLines(uploadedFileName);

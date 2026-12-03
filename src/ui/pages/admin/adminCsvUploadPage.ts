@@ -1,6 +1,20 @@
 import { Page, Locator, Download, expect } from '@playwright/test';
 import { config } from '../../../config/env.config';
 
+export interface UploadStatusEntry {
+  id: number;
+  fileName: string;
+  status: string;
+  errorMessage: string | null;
+}
+
+interface RawUploadStatus {
+  id: string;
+  originalFileName: string;
+  status: string;
+  errorMessage: string | null;
+}
+
 /**
  * AdminCsvUploadPage for the Admin > CSV Upload screen.
  * URL: ${BASE_URL}/bahmni-v2/admin/csv (also reachable from the CSV Upload tile on the Admin page)
@@ -56,27 +70,52 @@ export class AdminCsvUploadPage {
     return this.getUploadedFileRows().filter({ hasText: fileName });
   }
 
-  // The table lists every upload on the instance, so other tests running in parallel keep adding
-  // rows to it. Names matching `pattern` currently shown, used as a baseline to spot a new one.
-  async getUploadedFileNames(pattern: RegExp): Promise<Set<string>> {
-    const rowTexts = await this.getUploadedFileRows().allInnerTexts();
-    const names = rowTexts.map((text) => text.match(pattern)?.[0]).filter((name): name is string => !!name);
-    return new Set(names);
+  // ---- Upload status API — the table's data source, and a far more reliable way to track a
+  // specific upload than scraping the rendered table, which lists every upload on the instance and
+  // whose generated filenames carry nothing tying them back to a specific test or request. ----
+
+  async getUploadStatuses(): Promise<UploadStatusEntry[]> {
+    const response = await this.page.request.get(`${config.baseUrl}/openmrs/ws/rest/v1/bahmnicore/admin/upload/status`);
+    const data = (await response.json()) as RawUploadStatus[];
+    return data.map((d) => ({
+      id: Number(d.id),
+      fileName: d.originalFileName,
+      status: d.status,
+      errorMessage: d.errorMessage,
+    }));
+  }
+
+  async getMaxUploadId(): Promise<number> {
+    const entries = await this.getUploadStatuses();
+    return entries.reduce((max, e) => Math.max(max, e.id), 0);
   }
 
   /**
-   * Waits for a file matching `pattern` that was not in `existingNames` to appear, and returns its
-   * name. Identifying the row this way, instead of by position or by the table's total row count,
-   * keeps the check correct while other parallel tests are adding their own rows to the same table.
+   * Waits for an upload with id greater than `baselineMaxId` to appear and returns it. The upload
+   * endpoint only acknowledges receipt (it doesn't echo back the generated filename), so the
+   * server-assigned, strictly-increasing id is the one thing that reliably identifies "this test's
+   * own upload" rather than a filename guessed/matched out of the shared, instance-wide list.
    */
-  async waitForNewUploadedFile(pattern: RegExp, existingNames: Set<string>): Promise<string> {
-    let newName: string | undefined;
+  async waitForNewUpload(baselineMaxId: number, timeout = 20_000): Promise<UploadStatusEntry> {
+    let found: UploadStatusEntry | undefined;
     await expect(async () => {
-      const currentNames = await this.getUploadedFileNames(pattern);
-      newName = [...currentNames].find((name) => !existingNames.has(name));
-      expect(newName, `a new file matching ${pattern} to appear in the Uploaded Files table`).toBeDefined();
-    }).toPass({ timeout: 20_000 });
-    return newName as string;
+      const entries = await this.getUploadStatuses();
+      found = entries.filter((e) => e.id > baselineMaxId).sort((a, b) => a.id - b.id)[0];
+      expect(found, `an upload with id > ${baselineMaxId} to appear`).toBeDefined();
+    }).toPass({ timeout });
+    return found as UploadStatusEntry;
+  }
+
+  /** Polls the status API (fast, and not subject to the table's own refresh/pagination) until the given upload is no longer in progress. */
+  async waitForUploadToFinish(id: number, timeout: number): Promise<UploadStatusEntry> {
+    let latest: UploadStatusEntry | undefined;
+    await expect(async () => {
+      const entries = await this.getUploadStatuses();
+      latest = entries.find((e) => e.id === id);
+      expect(latest, `upload ${id} to be present in the status list`).toBeDefined();
+      expect(latest?.status, `upload ${id} to finish processing`).not.toBe('IN_PROGRESS');
+    }).toPass({ intervals: [2_000], timeout });
+    return latest as UploadStatusEntry;
   }
 
   getRowStatus(fileName: string): Locator {

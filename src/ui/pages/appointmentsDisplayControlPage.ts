@@ -65,7 +65,18 @@ export class AppointmentsDisplayControlPage {
     const tabpanel = this.page.getByRole('tabpanel', { name: activeTab });
     const rows = tabpanel.locator('table tbody tr');
     await rows.first().waitFor({ state: 'visible', timeout: 5000 });
-    const count = await rows.count();
+
+    // The widget can briefly render an extra/stale row while it settles after load. Wait for the
+    // count to agree across two checks before reading it, so a row that's about to be removed
+    // isn't counted and then read from (it would just hang waiting for cells that never appear).
+    let count = await rows.count();
+    for (let i = 0; i < 5; i++) {
+      await this.page.waitForTimeout(200);
+      const recount = await rows.count();
+      if (recount === count) break;
+      count = recount;
+    }
+
     const appointments: AppointmentRow[] = [];
 
     for (let i = 0; i < count; i++) {

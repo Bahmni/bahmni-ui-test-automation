@@ -3,6 +3,28 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { config } from '../config/env.config';
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+/**
+ * Retries `fn` on a thrown error (connection drop, DNS blip, stale keep-alive socket) — the kind of
+ * transient failure a shared test instance occasionally produces, distinct from a real HTTP error
+ * response from the server, which callers should still handle (and not retry) themselves.
+ */
+async function withRetry<T>(fn: () => Promise<T>, attempts = 3, delayMs = 1500): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      lastError = error;
+      if (attempt < attempts) await sleep(delayMs * attempt);
+    }
+  }
+  throw lastError;
+}
+
 interface RoleDefinition {
   uuid?: string;
   name: string;
@@ -273,9 +295,13 @@ async function fetchExistingRoles(
   auth: string
 ): Promise<{ names: Set<string>; uuidByName: Map<string, string>; providerRoles: Set<string> }> {
   try {
-    const response = await fetch(`${baseUrl}/openmrs/ws/rest/v1/role?v=full`, {
-      headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
-    });
+    // A transient connection drop here must not be mistaken for "no roles exist" — that would make
+    // setupRoles treat every already-existing role as missing and attempt to recreate all of them.
+    const response = await withRetry(() =>
+      fetch(`${baseUrl}/openmrs/ws/rest/v1/role?v=full`, {
+        headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+      })
+    );
     if (!response.ok) return { names: new Set(), uuidByName: new Map(), providerRoles: new Set() };
     const data = await response.json();
     const names = new Set<string>();
@@ -314,11 +340,15 @@ async function createRole(
   if (role.uuid) body.uuid = role.uuid;
 
   try {
-    const response = await fetch(`${baseUrl}/openmrs/ws/rest/v1/role`, {
-      method: 'POST',
-      headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
+    // Retries only a connection-level failure (dropped socket, DNS blip); an actual HTTP error
+    // response below is a real rejection from the server and is handled without retrying it.
+    const response = await withRetry(() =>
+      fetch(`${baseUrl}/openmrs/ws/rest/v1/role`, {
+        method: 'POST',
+        headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    );
 
     if (response.ok) {
       const data = (await response.json()) as { uuid: string };
@@ -402,7 +432,10 @@ async function setupRoles(baseUrl: string): Promise<RoleDefinition[]> {
   // Up to 3 passes so roles that depend on other CSV roles are retried after dependencies are created
   const MAX_PASSES = 3;
   for (let pass = 1; pass <= MAX_PASSES && pending.length > 0; pass++) {
-    if (pass > 1) console.log(`  Re-trying ${pending.length} role(s) (pass ${pass})...`);
+    if (pass > 1) {
+      console.log(`  Re-trying ${pending.length} role(s) (pass ${pass})...`);
+      await sleep(2000);
+    }
 
     const failed: RoleDefinition[] = [];
     for (const role of pending) {
@@ -1576,18 +1609,10 @@ async function globalSetup(playwrightConfig: FullConfig) {
   console.log(`Browser: ${playwrightConfig.projects[0]?.name || 'chromium'}`);
   console.log('=================================\n');
 
-  // Verify environment is accessible
+  // Verify environment is accessible. TLS verification is already relaxed process-wide above
+  // (native fetch has no per-call "agent" option, so an https.Agent here would be a no-op).
   try {
-    const https = await import('https');
-    const agent = new https.Agent({
-      rejectUnauthorized: process.env.IGNORE_HTTPS_ERRORS === 'true' ? false : true,
-    });
-
-    const response = await fetch(baseUrl, {
-      // @ts-expect-error - agent is valid for https requests
-      agent: baseUrl.startsWith('https') ? agent : undefined,
-    });
-
+    const response = await withRetry(() => fetch(baseUrl));
     if (!response.ok) {
       throw new Error(`Environment not accessible: ${response.status}`);
     }

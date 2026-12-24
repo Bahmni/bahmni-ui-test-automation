@@ -2,7 +2,7 @@ import { Page } from '@playwright/test';
 
 /**
  * LocationPage class for Bahmni login location selection page
- * URL: https://docker.standard.mybahmni.in/bahmni/home/index.html#/loginLocation
+ * URL: https://docker.standard.mybahmni.in/bahmni-v2/home/location
  */
 export class LocationPage {
   private readonly page: Page;
@@ -20,10 +20,9 @@ export class LocationPage {
 
   // Locator selectors
   private readonly selectors = {
-    locationDropdown: '#location',
-    continueButton: 'button:has-text("Continue")',
-    pageTitle: 'text=Select login location',
-    helpLink: 'a[href*="bahmni.atlassian.net"]',
+    locationDropdown: 'role=combobox[name="Location"]',
+    continueButton: '[data-testid="location-continue"]',
+    pageTitle: 'text=Select your location to continue',
   } as const;
 
   constructor(page: Page) {
@@ -35,7 +34,8 @@ export class LocationPage {
    * @param location - Location to select (e.g., 'OPD-1', 'Emergency', etc.)
    */
   async selectLocation(location: string) {
-    await this.page.locator(this.selectors.locationDropdown).selectOption(location);
+    await this.page.locator(this.selectors.locationDropdown).click();
+    await this.page.locator(`role=option[name="${location}"]`).click();
     await this.page.locator(this.selectors.continueButton).click();
     await this.page.waitForURL(/\/bahmni-v2\/home\//);
     await this.page.waitForLoadState('networkidle');

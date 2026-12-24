@@ -244,7 +244,7 @@ export class CreatePatientPage {
 
     // Search and select relationship type
     await this.page.keyboard.type(relationshipType);
-    const relationshipOption = this.page.getByRole('option', { name: relationshipType });
+    const relationshipOption = this.page.getByRole('option', { name: relationshipType }).first();
     await relationshipOption.waitFor({ state: 'visible', timeout: 5000 });
     await relationshipOption.click();
 
